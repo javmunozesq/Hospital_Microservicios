@@ -1,0 +1,131 @@
+Una aplicación distribuida basada en microservicios para gestionar pacientes, médicos y citas médicas. La solución está compuesta por tres servicios independientes y un API Gateway que centraliza el acceso, comunica mediante REST, persiste datos en memoria (H2) y aplica reglas de negocio en ms-citas.
+
+Arquitectura y servicios
+Servicio	      Puerto	   Responsabilidad
+ms-pacientes	  8081	     Gestión de pacientes (crear, listar, obtener, actualizar)
+ms-medicos	    8082	     Gestión de médicos (crear, listar, obtener, consultar por especialidad)
+ms-citas	      8083	     Gestión de citas (crear, listar, obtener, cancelar). Valida paciente y médico vía REST
+api-gateway	    8080	     Punto único de entrada; enruta /pacientes/**, /medicos/**, /citas/**
+
+
+Requisitos previos
+Java 17 instalado y disponible en PATH.
+
+Maven instalado (si compilas desde código).
+
+Puertos libres: 8080, 8081, 8082, 8083.
+
+Repositorio clonado localmente:
+
+bash
+git clone <repositorio>
+cd <nombre-del-repositorio>
+Compilar el proyecto
+Desde la raíz del repositorio (módulos Maven):
+
+bash
+mvn clean package -DskipTests
+También puedes compilar módulo por módulo entrando en cada carpeta (ms-pacientes, ms-medicos, ms-citas, api-gateway) y ejecutando mvn clean package.
+
+Cómo arrancar los servicios (orden obligatorio)
+pacientes — puerto 8081
+
+medicos — puerto 8082
+
+citas — puerto 8083
+
+api-gateway — puerto 8080
+
+El orden es importante porque ms-citas valida la existencia de paciente y médico mediante llamadas REST a los servicios en 8081 y 8082; el gateway debe arrancar al final para enrutar todo por 8080.
+
+1- Crear archivos JAR
+
+cd pacientes
+mvn clean package -DskipTests
+
+cd ..\medicos
+mvn clean package -DskipTests
+
+cd ..\citas
+mvn clean package -DskipTests
+
+cd ..\api-gateway
+mvn clean package -DskipTests
+
+2 — Ejecutar los JAR generados
+Después de mvn package, en cada módulo:
+
+# ejemplo para ms-pacientes
+cd pacientes/target
+java -nombre.jar --server.port=8081
+
+Repetir para ms-medicos, ms-citas y api-gateway cambiando el puerto.
+
+
+Rutas principales
+
+/pacientes/** → ms-pacientes
+
+/medicos/** → ms-medicos
+
+/citas/** → ms-citas
+
+Ejemplos curl
+
+Crear paciente
+
+bash
+curl -X POST http://localhost:8080/pacientes \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Juan","apellido":"Perez","dni":"12345678A","fechaNacimiento":"1990-05-10"}'
+Crear médico
+
+bash
+curl -X POST http://localhost:8080/medicos \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Dr. Lopez","especialidad":"Cardiologia","numeroColegiado":"COL123"}'
+Crear cita
+
+bash
+curl -X POST http://localhost:8080/citas \
+  -H "Content-Type: application/json" \
+  -d '{"pacienteId":1,"medicoId":1,"fechaHora":"2026-04-10T10:00:00"}'
+Cancelar cita
+
+bash
+curl -X PUT http://localhost:8080/citas/1/cancelar
+Listar recursos
+
+bash
+curl http://localhost:8080/pacientes
+curl http://localhost:8080/medicos
+curl http://localhost:8080/citas
+Reglas de negocio clave en ms-citas
+Valida que paciente exista consultando ms-pacientes vía WebClient.
+
+Valida que médico exista consultando ms-medicos vía WebClient.
+
+No permite crear citas con fecha/hora en el pasado.
+
+Estado inicial de una cita: PROGRAMADA. Estados posibles: PROGRAMADA, CANCELADA.
+
+Persistencia: H2 en memoria (los datos se pierden al reiniciar).
+
+H2, Swagger y depuración
+Swagger / OpenAPI disponible en cada servicio (ruta típica: /swagger-ui/ o /swagger-ui/index.html).
+
+Consola H2 (si está habilitada) suele estar en /h2-console en el puerto del servicio correspondiente; usar la JDBC URL indicada en la configuración.
+
+Para depurar, revisar los logs generados por cada servicio (o logs/ si usas el script).
+
+Errores comunes y soluciones rápidas
+Puerto ocupado: identificar proceso con lsof -i :8081 y detenerlo o cambiar --server.port.
+
+404 al crear cita: comprobar que ms-pacientes y ms-medicos estén arrancados y que los id existan.
+
+400 por fecha: enviar fechaHora en formato ISO YYYY-MM-DDTHH:MM:SS y que sea una fecha futura.
+
+Datos desaparecen: H2 está en memoria; para persistencia cambiar configuración de la base de datos.
+
+Tecnologías principales
+Java 17, Spring Boot 3.3.2, Spring Cloud Gateway, Spring Data JPA, H2 (in-memory), WebClient, Maven, Swagger / OpenAPI.

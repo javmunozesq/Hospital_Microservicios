@@ -1,0 +1,30 @@
+services:
+  ms-pacientes:
+    build: ./ms-pacientes
+    ports:
+      - "8081:8081"
+
+  ms-medicos:
+    build: ./ms-medicos
+    ports:
+      - "8082:8082"
+
+  ms-citas:
+    build: ./ms-citas
+    ports:
+      - "8083:8083"
+    environment:
+      - SERVICES_PACIENTES_BASE_URL=http://ms-pacientes:8081
+      - SERVICES_MEDICOS_BASE_URL=http://ms-medicos:8082
+    depends_on:
+      - ms-pacientes
+      - ms-medicos
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - ms-pacientes
+      - ms-medicos
+      - ms-citas
